@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Edificio inteligente 3D · Automatización</title>
+  <meta name="description" content="Aplicación 3D (CSS) para automatizar un edificio: control de estacionamiento, puerta corrediza, elevador y monitoreo de servicios.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f192b'/%3E%3Crect x='18' y='12' width='28' height='42' rx='3' fill='%232dd4bf'/%3E%3Cg fill='%230f192b'%3E%3Crect x='23' y='18' width='7' height='6'/%3E%3Crect x='34' y='18' width='7' height='6'/%3E%3Crect x='23' y='29' width='7' height='6'/%3E%3Crect x='34' y='29' width='7' height='6'/%3E%3Crect x='28' y='42' width='8' height='12'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/styles.css?v=1">
+</head>
+<body>
+<div class="app">
+
+  <!-- ================= ENCABEZADO ================= -->
+  <header class="top">
+    <button class="icon-btn only-mobile" id="btnPanelL" title="Controles">☰</button>
+    <div class="brand">
+      <span class="logo">🏢</span>
+      <div>
+        <b>Edificio inteligente 3D</b>
+        <small>Estacionamiento · Puerta corrediza · Elevador · Monitoreo de servicios</small>
+      </div>
+    </div>
+    <div class="clock" title="Reloj simulado: 1 s real = 1 min">
+      <small>Hora simulada</small><b id="clock">08:00</b><span class="pill" id="simPill">Modo manual</span>
+    </div>
+    <button class="icon-btn" id="btnHelp" title="Cómo se usa">?</button>
+    <button class="icon-btn only-mobile" id="btnPanelR" title="Monitoreo">📊</button>
+  </header>
+
+  <!-- ================= PANEL DE CONTROL ================= -->
+  <aside class="panel left" id="panelL">
+    <section class="card">
+      <div class="card-h"><h2>Simulación integral</h2><span class="pct">Todo</span></div>
+      <button class="btn-sim" id="btnSim"><span>▶</span><span>Simular uso de todo el edificio</span></button>
+      <div class="simrow">
+        <button class="btn" id="btnPause">⏸ Pausar</button>
+        <div class="seg" id="segSpeed"><button data-v="1" class="on">x1</button><button data-v="2">x2</button><button data-v="4">x4</button></div>
+        <button class="btn icon" id="btnReset" title="Reiniciar todo">↺</button>
+      </div>
+    </section>
+
+    <nav class="tabs" id="tabs">
+      <button data-tab="park" class="on"><i>🚗</i>Estacionam.</button>
+      <button data-tab="door"><i>🚪</i>Puerta</button>
+      <button data-tab="elev"><i>🛗</i>Elevador</button>
+      <button data-tab="serv"><i>💡</i>Servicios</button>
+    </nav>
+
+    <!-- Estacionamiento -->
+    <section class="tab on" data-tab="park">
+      <div class="tab-h"><h3>Control de estacionamiento</h3><span class="pct">10%</span></div>
+      <div class="parkmap" id="parkMap"></div>
+      <div class="stat-row">
+        <div><b id="pkFree">0</b><small>libres</small></div>
+        <div><b id="pkIn">0</b><small>entradas</small></div>
+        <div><b id="pkOut">0</b><small>salidas</small></div>
+        <div><b id="pkQueue">0</b><small>en cola</small></div>
+      </div>
+      <div class="btn-grid">
+        <button class="btn act" id="bCarIn">🚗 Llega un auto</button>
+        <button class="btn act" id="bCarOut">🚙 Sale un auto</button>
+        <button class="btn" id="bFill">Llenar</button>
+        <button class="btn" id="bEmpty">Vaciar</button>
+      </div>
+      <div class="field"><span>Barreras</span><div class="seg" id="segGates"><button data-v="auto" class="on">Automático</button><button data-v="open">Abiertas</button></div></div>
+      <p class="logic">El <b>lazo inductivo</b> detecta el auto; si hay cajón libre, el semáforo pasa a verde y sube la pluma. Si no, el letrero marca <b>LLENO</b>. Cada cajón tiene un sensor (LED verde = libre, rojo = ocupado).</p>
+    </section>
+
+    <!-- Puerta corrediza -->
+    <section class="tab" data-tab="door">
+      <div class="tab-h"><h3>Acceso con puerta corrediza</h3><span class="pct">10%</span></div>
+      <div class="doorviz">
+        <div class="dv-track"><i class="dv-l" id="dvL"></i><i class="dv-r" id="dvR"></i></div>
+        <div class="dv-info">
+          <b id="doorState">Cerrada</b>
+          <small>Sensor: <span id="doorSensor">zona libre</span></small>
+          <small>Aperturas: <span id="doorCount">0</span></small>
+        </div>
+      </div>
+      <div class="field"><span>Modo</span><div class="seg" id="segDoor"><button data-v="auto" class="on">Auto</button><button data-v="open">Abierta</button><button data-v="locked">Bloqueada</button></div></div>
+      <div class="btn-grid">
+        <button class="btn act" id="bPIn">🚶 Persona entra</button>
+        <button class="btn act" id="bPOut">🚶 Persona sale</button>
+        <button class="btn toggle wide" id="bObst">⚠️ Obstáculo en el umbral (fotocelda)</button>
+      </div>
+      <p class="logic">El <b>sensor de presencia</b> abre las hojas al detectar a alguien de cualquier lado. Cierra 1.5 min después de que la zona queda libre y se <b>reabre</b> si hay alguien en el umbral.</p>
+    </section>
+
+    <!-- Elevador -->
+    <section class="tab" data-tab="elev">
+      <div class="tab-h"><h3>Control de elevador</h3><span class="pct">10%</span></div>
+      <div class="elevbox">
+        <div class="edisp"><b id="eFloor">PB</b><i id="eDir">•</i><small id="eState">Detenido · puertas cerradas</small></div>
+        <div class="ekeys" id="eKeys">
+          <button data-f="4">4</button><button data-f="3">3</button><button data-f="2">2</button><button data-f="1">1</button><button data-f="0">PB</button>
+        </div>
+      </div>
+      <div class="stat-row">
+        <div><b id="eTrips">0</b><small>paradas</small></div>
+        <div><b id="eRiders">0</b><small>en cabina</small></div>
+        <div><b id="eReq">0</b><small>llamadas</small></div>
+        <div><b>0.95</b><small>pisos/s</small></div>
+      </div>
+      <div class="btn-grid">
+        <button class="btn" id="bEOpen">◀▶ Abrir puertas</button>
+        <button class="btn" id="bEClose">▶◀ Cerrar puertas</button>
+        <button class="btn act wide" id="bPass">👤 Pasajero desde PB a piso aleatorio</button>
+        <button class="btn danger wide" id="bEStop">⛔ Paro de emergencia</button>
+      </div>
+      <p class="logic">Control <b>selectivo-colectivo</b>: atiende primero las llamadas en su sentido de marcha, se detiene en pisos intermedios y mantiene las puertas abiertas mientras alguien entra o sale.</p>
+    </section>
+
+    <!-- Servicios -->
+    <section class="tab" data-tab="serv">
+      <div class="tab-h"><h3>Servicios del edificio</h3><span class="pct">10%</span></div>
+      <div class="field"><span>Piso</span><div class="seg" id="segFloor"><button data-v="0">PB</button><button data-v="1" class="on">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></div></div>
+      <div class="srvstate"><b id="srvTemp">25.0 °C</b> · <span id="srvState">—</span></div>
+      <div class="srv"><span>💡 Iluminación</span><div class="seg" id="segLight"><button data-v="auto" class="on">Auto</button><button data-v="on">On</button><button data-v="off">Off</button></div></div>
+      <div class="srv"><span>❄️ Clima</span><div class="seg" id="segHvac"><button data-v="auto" class="on">Auto</button><button data-v="on">On</button><button data-v="off">Off</button></div></div>
+      <div class="srv"><span>🌡️ Consigna</span><div class="stepper"><button id="tDown">−</button><b id="tSet">23 °C</b><button id="tUp">+</button></div></div>
+      <div class="btn-grid">
+        <button class="btn act" id="bWater">💧 Abrir llave</button>
+        <button class="btn act" id="bSend">👤 Enviar persona</button>
+      </div>
+      <div class="srv"><span>🛢️ Bomba</span><div class="seg" id="segPump"><button data-v="auto" class="on">Auto</button><button data-v="on">On</button><button data-v="off">Off</button></div></div>
+      <div class="tankbar"><i id="tankBar"></i><span id="tankTxt">—</span></div>
+      <p class="logic">En automático, la luz se enciende con <b>presencia</b>, el clima con presencia y temperatura sobre la consigna, y la bomba llena el tanque al bajar del <b>30 %</b> hasta el 92 %.</p>
+    </section>
+  </aside>
+
+  <!-- ================= ESCENA 3D ================= -->
+  <main class="stage">
+    <div class="viewport" id="viewport">
+      <div class="camera" id="camera"><div class="world" id="world"></div></div>
+    </div>
+
+    <div class="legend" aria-hidden="true">
+      <span><i style="background:#2ee66b"></i>Cajón libre</span>
+      <span><i style="background:#ff4b4b"></i>Cajón ocupado</span>
+      <span><i style="background:#8b7bff"></i>Lazo inductivo</span>
+      <span><i style="background:#f39c12"></i>Sensor de puerta</span>
+      <span><i style="background:#ffe78a"></i>Luz encendida</span>
+      <span class="hint">🖱️ Arrastra = girar · rueda = zoom<br>clic derecho = mover · doble clic = inicio</span>
+    </div>
+
+    <div class="toolbar" id="toolbar">
+      <div class="tb-bottom">
+        <div class="tg">
+          <button class="ic" data-act="rotL" title="Girar a la izquierda">⟲</button>
+          <button class="ic" data-act="rotR" title="Girar a la derecha">⟳</button>
+          <button class="ic" data-act="zoomOut" title="Alejar">−</button>
+          <button class="ic" data-act="zoomIn" title="Acercar">+</button>
+        </div>
+        <div class="tg">
+          <button data-tog="auto" title="Girar la vista automáticamente">🔄<span class="lb"> Giro</span></button>
+          <button data-tog="explode" title="Separar los pisos para ver el interior">🏗️<span class="lb"> Separar pisos</span></button>
+          <button data-tog="xray" title="Losas y muros translúcidos">👁️<span class="lb"> Rayos X</span></button>
+          <button data-tog="facade" title="Mostrar la fachada de vidrio">🧱<span class="lb"> Fachada</span></button>
+          <button data-tog="tags" class="on" title="Mostrar etiquetas">🏷️<span class="lb"> Etiquetas</span></button>
+        </div>
+      </div>
+      <div class="tg views">
+        <small>Vistas</small>
+        <button data-view="iso" class="on" title="Vista isométrica">🧊<span class="lb"> Isométrica</span></button>
+        <button data-view="edificio" title="Acercar al edificio">🏢<span class="lb"> Edificio</span></button>
+        <button data-view="estacionamiento" title="Acercar al estacionamiento">🅿️<span class="lb"> Estacionamiento</span></button>
+        <button data-view="superior" title="Vista desde arriba">🗺️<span class="lb"> Superior</span></button>
+        <button data-view="frente" title="Vista frontal">🏛️<span class="lb"> Frente</span></button>
+      </div>
+    </div>
+
+    <div class="help" id="help" hidden>
+      <div class="help-card">
+        <div class="card-h"><h2>Cómo se usa</h2><button class="icon-btn help-x" title="Cerrar">✕</button></div>
+        <ul>
+          <li><b>Girar:</b> arrastra con el ratón (o un dedo). Hacia arriba/abajo cambia la inclinación hasta la vista superior.</li>
+          <li><b>Zoom:</b> rueda del ratón, pellizco o botones <kbd>+</kbd> <kbd>−</kbd>.</li>
+          <li><b>Mover:</b> clic derecho o <kbd>Shift</kbd> + arrastrar. Doble clic regresa a la vista inicial.</li>
+          <li><b>Teclado:</b> flechas para girar e inclinar, <kbd>+</kbd>/<kbd>−</kbd> para zoom.</li>
+          <li><b>Separar pisos</b> y <b>Rayos X</b> ayudan a ver el interior del edificio cortado.</li>
+          <li>Cada pestaña de la izquierda prueba una automatización; <b>Simular uso de todo el edificio</b> las combina con autos, personas, elevador y servicios.</li>
+          <li>El reloj es simulado: 1 segundo real equivale a 1 minuto.</li>
+        </ul>
+      </div>
+    </div>
+  </main>
+
+  <!-- ================= MONITOREO ================= -->
+  <aside class="panel right" id="panelR">
+    <div class="card-h"><h2>Monitoreo de servicios <span class="pct">10%</span></h2><button class="btn tiny" id="btnCsv" title="Descargar la bitácora en CSV">⬇ CSV</button></div>
+    <div class="kpis">
+      <div class="kpi"><small>🅿️ Ocupación</small><b id="kPark">0/9</b><i class="bar"><span id="kParkBar"></span></i></div>
+      <div class="kpi"><small>👥 Personas dentro</small><b id="kPeople">0</b></div>
+      <div class="kpi"><small>⚡ Potencia</small><b><span id="kPower">0.0</span> <em>kW</em></b></div>
+      <div class="kpi"><small>🔋 Energía</small><b><span id="kEnergy">0.00</span> <em>kWh</em></b></div>
+      <div class="kpi"><small>💧 Agua consumida</small><b><span id="kWater">0</span> <em>L</em></b><span class="sub" id="kFlow">0 L/min</span></div>
+      <div class="kpi"><small>🛢️ Tanque de agua</small><b id="kTank">0%</b><i class="bar"><span id="kTankBar"></span></i><span class="sub" id="kPump">Bomba apagada</span></div>
+      <div class="kpi"><small>🛗 Paradas elevador</small><b id="kTrips">0</b></div>
+      <div class="kpi"><small>🚪 Aperturas puerta</small><b id="kDoor">0</b></div>
+    </div>
+
+    <table class="ftab">
+      <thead><tr><th>Piso</th><th title="Personas">👤</th><th title="Iluminación">💡</th><th title="Clima / temperatura">°C</th><th title="Agua (L/min)">💧</th></tr></thead>
+      <tbody id="ftab"></tbody>
+    </table>
+
+    <div class="chart">
+      <div class="chart-h">Potencia instantánea (kW) <small>· últimos 60 min simulados</small></div>
+      <div class="chart-b" id="chartBox"><svg id="chartSvg" role="img" aria-label="Potencia instantánea del edificio"></svg><div class="tip" id="chartTip" hidden></div></div>
+    </div>
+
+    <div class="logbox">
+      <div class="card-h"><h3>Bitácora de eventos</h3><span id="logCount">0</span></div>
+      <ol id="log"></ol>
+    </div>
+  </aside>
+</div>
+
+<script src="js/motor3d.js?v=1"></script>
+<script src="js/edificio.js?v=1"></script>
+<script src="js/automatizacion.js?v=1"></script>
+</body>
+</html>
